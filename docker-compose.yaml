@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  minio:
+    image: quay.io/minio/minio:RELEASE.2025-04-22T22-12-26Z
+    container_name: minio-community
+    restart: unless-stopped
+    
+    ports:
+      - "9000:9000"   # API
+      - "9001:9001"   # Console Web
+    
+    environment:
+      # Credenciales básicas (CAMBIAR EN PRODUCCIÓN)
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+      
+      # URLs para Coolify
+      MINIO_BROWSER_REDIRECT_URL: ${MINIO_BROWSER_REDIRECT_URL:-}
+      MINIO_SERVER_URL: ${MINIO_SERVER_URL:-}
+      
+      # Configuración básica
+      MINIO_BROWSER: "on"
+      MINIO_DOMAIN: ${MINIO_DOMAIN:-}
+      MINIO_CONSOLE_ADDRESS: ":9001"
+      
+      # Performance y límites
+      MINIO_API_REQUESTS_MAX: ${MINIO_API_REQUESTS_MAX:-10000}
+      MINIO_API_REQUESTS_DEADLINE: ${MINIO_API_REQUESTS_DEADLINE:-10s}
+      MINIO_API_CLUSTER_DEADLINE: ${MINIO_API_CLUSTER_DEADLINE:-10s}
+      MINIO_API_CORS_ALLOW_ORIGIN: ${MINIO_API_CORS_ALLOW_ORIGIN:-*}
+      
+      # Logging y monitoreo
+      MINIO_LOG_LEVEL: ${MINIO_LOG_LEVEL:-INFO}
+      MINIO_SCANNER_SPEED: ${MINIO_SCANNER_SPEED:-default}
+      MINIO_PROMETHEUS_AUTH_TYPE: "public"
+      
+      # Desactivar actualizaciones automáticas
+      MINIO_UPDATE: "off"
+      
+      # Configuraciones de compresión
+      MINIO_COMPRESSION_ENABLE: ${MINIO_COMPRESSION_ENABLE:-off}
+      MINIO_COMPRESSION_ALLOW_ENCRYPTION: ${MINIO_COMPRESSION_ALLOW_ENCRYPTION:-off}
+      MINIO_COMPRESSION_MIME_TYPES: ${MINIO_COMPRESSION_MIME_TYPES:-text/*,application/json,application/xml}
+    
+    volumes:
+      # Coolify añadirá automáticamente el UUID como prefijo
+      - minio_data:/data
+      - minio_config:/root/.minio
+    
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/minio/health/live || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+      
+    # Límites de recursos
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.25'
+
+    command: server /data --console-address ":9001" --address ":9000"
+
+# Los volúmenes se crearán automáticamente con prefijo UUID por Coolify
+volumes:
+  minio_data:
+  minio_config:
